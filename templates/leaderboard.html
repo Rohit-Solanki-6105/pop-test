@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Leaderboard - Prompt Engineering Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            min-height: 100vh;
+            color: #fff;
+        }
+
+        .header {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 20px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .nav-links {
+            margin-top: 15px;
+        }
+
+        .nav-links a {
+            color: #fff;
+            text-decoration: none;
+            margin: 0 15px;
+            padding: 8px 16px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 5px;
+            transition: all 0.3s;
+        }
+
+        .nav-links a:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 40px auto;
+            padding: 0 20px;
+        }
+
+        .filters {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 30px;
+            color: #333;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .filters select {
+            padding: 10px 15px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 1em;
+            cursor: pointer;
+        }
+
+        .refresh-btn {
+            padding: 10px 20px;
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .refresh-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        .leaderboard-container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 30px;
+            color: #333;
+        }
+
+        .leaderboard-title {
+            font-size: 2em;
+            margin-bottom: 30px;
+            text-align: center;
+            color: #f5576c;
+        }
+
+        .leaderboard-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .leaderboard-table thead {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+
+        .leaderboard-table th {
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+        }
+
+        .leaderboard-table tbody tr {
+            border-bottom: 1px solid #ddd;
+            transition: all 0.3s;
+        }
+
+        .leaderboard-table tbody tr:hover {
+            background: #f8f9fa;
+        }
+
+        .leaderboard-table td {
+            padding: 15px;
+        }
+
+        .rank-cell {
+            font-weight: bold;
+            font-size: 1.2em;
+            text-align: center;
+            width: 80px;
+        }
+
+        .rank-1 { color: #FFD700; text-shadow: 0 0 10px rgba(255, 215, 0, 0.5); }
+        .rank-2 { color: #C0C0C0; text-shadow: 0 0 10px rgba(192, 192, 192, 0.5); }
+        .rank-3 { color: #CD7F32; text-shadow: 0 0 10px rgba(205, 127, 50, 0.5); }
+
+        .medal {
+            font-size: 1.5em;
+            margin-right: 5px;
+        }
+
+        .email-cell {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .score-cell {
+            font-weight: bold;
+            color: #f5576c;
+            font-size: 1.2em;
+            text-align: center;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 600;
+        }
+
+        .status-active {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-eliminated {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .prompt-preview {
+            max-width: 300px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .no-data {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+            font-size: 1.2em;
+        }
+
+        .round-info-banner {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(10px);
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .round-info-banner h3 {
+            font-size: 1.5em;
+            margin-bottom: 10px;
+        }
+
+        @media (max-width: 768px) {
+            .leaderboard-table {
+                font-size: 0.9em;
+            }
+
+            .leaderboard-table th,
+            .leaderboard-table td {
+                padding: 10px 5px;
+            }
+
+            .prompt-preview {
+                max-width: 150px;
+            }
+
+            .filters {
+                flex-direction: column;
+            }
+        }
+
+        /* Overall leaderboard styles */
+        .total-score-cell {
+            font-weight: bold;
+            color: #667eea;
+            font-size: 1.3em;
+            text-align: center;
+        }
+
+        .rounds-count {
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .auto-refresh {
+            color: #666;
+            font-size: 0.9em;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🏆 Leaderboard</h1>
+        <p>Live Rankings - Updated in Real-Time</p>
+        <div class="nav-links">
+            <a href="/">Participate</a>
+            <a href="/leaderboard">🏆 Leaderboard</a>
+            <a href="/admin">⚙️ Admin</a>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="round-info-banner" id="roundBanner">
+            <!-- Round info will be loaded here -->
+        </div>
+
+        <div class="filters">
+            <div>
+                <label style="margin-right: 10px; font-weight: 600;">View:</label>
+                <select id="roundFilter" onchange="loadLeaderboard()">
+                    <option value="overall">Overall Leaderboard</option>
+                </select>
+            </div>
+            <div>
+                <button class="refresh-btn" onclick="loadLeaderboard()">🔄 Refresh</button>
+                <span class="auto-refresh" style="margin-left: 10px;">Auto-refreshes every 15s</span>
+            </div>
+        </div>
+
+        <div class="leaderboard-container">
+            <h2 class="leaderboard-title" id="leaderboardTitle">Overall Leaderboard</h2>
+            
+            <div id="leaderboardContent">
+                <!-- Leaderboard will be loaded here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let rounds = [];
+        let currentView = 'overall';
+
+        async function loadRounds() {
+            try {
+                const response = await fetch('/api/rounds');
+                const data = await response.json();
+                
+                if (data.success) {
+                    rounds = data.rounds;
+                    populateRoundFilter();
+                    updateRoundBanner();
+                }
+            } catch (error) {
+                console.error('Error loading rounds:', error);
+            }
+        }
+
+        function populateRoundFilter() {
+            const select = document.getElementById('roundFilter');
+            
+            rounds.forEach(round => {
+                const option = document.createElement('option');
+                option.value = round.id;
+                const status = round.status === 'active' ? ' (Active)' : 
+                              round.status === 'completed' ? ' (Completed)' : ' (Upcoming)';
+                option.textContent = `Round ${round.round_number} - ${formatRoundType(round.round_type)}${status}`;
+                select.appendChild(option);
+            });
+        }
+
+        function updateRoundBanner() {
+            const activeRound = rounds.find(r => r.status === 'active');
+            const banner = document.getElementById('roundBanner');
+            
+            if (activeRound) {
+                banner.innerHTML = `
+                    <h3>🎮 Currently Playing: Round ${activeRound.round_number}</h3>
+                    <p style="font-size: 1.1em; opacity: 0.9;">
+                        ${formatRoundType(activeRound.round_type)} Challenge
+                    </p>
+                `;
+            } else {
+                banner.innerHTML = `
+                    <h3>⏸️ No Active Round</h3>
+                    <p>Check back soon for the next challenge!</p>
+                `;
+            }
+        }
+
+        async function loadLeaderboard() {
+            const filterValue = document.getElementById('roundFilter').value;
+            currentView = filterValue;
+            
+            try {
+                const url = filterValue === 'overall' 
+                    ? '/api/leaderboard' 
+                    : `/api/leaderboard?round_id=${filterValue}`;
+                
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                if (data.success) {
+                    displayLeaderboard(data.leaderboard, filterValue === 'overall');
+                }
+            } catch (error) {
+                console.error('Error loading leaderboard:', error);
+                document.getElementById('leaderboardContent').innerHTML = `
+                    <div class="no-data">❌ Error loading leaderboard</div>
+                `;
+            }
+        }
+
+        function displayLeaderboard(leaderboard, isOverall) {
+            const title = document.getElementById('leaderboardTitle');
+            const content = document.getElementById('leaderboardContent');
+            
+            if (isOverall) {
+                title.textContent = '🌟 Overall Leaderboard';
+                displayOverallLeaderboard(leaderboard, content);
+            } else {
+                const round = rounds.find(r => r.id === parseInt(currentView));
+                title.textContent = `Round ${round.round_number} - ${formatRoundType(round.round_type)} Leaderboard`;
+                displayRoundLeaderboard(leaderboard, content);
+            }
+        }
+
+        function displayOverallLeaderboard(data, container) {
+            if (data.length === 0) {
+                container.innerHTML = '<div class="no-data">No submissions yet</div>';
+                return;
+            }
+
+            let html = `
+                <table class="leaderboard-table">
+                    <thead>
+                        <tr>
+                            <th>Rank</th>
+                            <th>Participant</th>
+                            <th>Total Score</th>
+                            <th>Rounds</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+            data.forEach((entry, index) => {
+                const rank = index + 1;
+                const rankClass = rank <= 3 ? `rank-${rank}` : '';
+                const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : '';
+                
+                html += `
+                    <tr>
+                        <td class="rank-cell ${rankClass}">
+                            ${medal}${rank}
+                        </td>
+                        <td class="email-cell">${escapeHtml(entry.email)}</td>
+                        <td class="total-score-cell">${entry.total_score || 0}</td>
+                        <td class="rounds-count">${entry.rounds_completed || 0} / 3</td>
+                        <td>
+                            <span class="status-badge status-${entry.participant_status}">
+                                ${entry.participant_status === 'active' ? '✅ Active' : '❌ Eliminated'}
+                            </span>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
+        function displayRoundLeaderboard(data, container) {
+            if (data.length === 0) {
+                container.innerHTML = '<div class="no-data">No submissions for this round yet</div>';
+                return;
+            }
+
+            let html = `
+                <table class="leaderboard-table">
+                    <thead>
+                        <tr>
+                            <th>Rank</th>
+                            <th>Participant</th>
+                            <th>Prompt</th>
+                            <th>Score</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+            data.forEach((entry, index) => {
+                const rank = index + 1;
+                const rankClass = rank <= 3 ? `rank-${rank}` : '';
+                const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : '';
+                
+                html += `
+                    <tr>
+                        <td class="rank-cell ${rankClass}">
+                            ${medal}${rank}
+                        </td>
+                        <td class="email-cell">${escapeHtml(entry.email)}</td>
+                        <td>
+                            <div class="prompt-preview" title="${escapeHtml(entry.prompt)}">
+                                ${escapeHtml(entry.prompt)}
+                            </div>
+                        </td>
+                        <td class="score-cell">${entry.score || 0}</td>
+                        <td>
+                            <span class="status-badge status-${entry.participant_status}">
+                                ${entry.participant_status === 'active' ? '✅ Active' : '❌ Eliminated'}
+                            </span>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
+        function formatRoundType(type) {
+            const types = {
+                'image': '🖼️ Image Generation',
+                'web_design': '🌐 Web Design',
+                'video': '🎥 Video Creation'
+            };
+            return types[type] || type;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Initialize
+        window.addEventListener('load', async () => {
+            await loadRounds();
+            await loadLeaderboard();
+            
+            // Auto-refresh every 15 seconds
+            setInterval(async () => {
+                await loadLeaderboard();
+                await loadRounds(); // Also refresh round status
+            }, 15000);
+        });
+    </script>
+</body>
+</html>

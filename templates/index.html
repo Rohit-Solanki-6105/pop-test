@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prompt Engineering Game - Participant Portal</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            color: #fff;
+        }
+
+        .header {
+            background: rgba(0, 0, 0, 0.2);
+            padding: 20px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .header .tagline {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        .nav-links {
+            margin-top: 15px;
+        }
+
+        .nav-links a {
+            color: #fff;
+            text-decoration: none;
+            margin: 0 15px;
+            padding: 8px 16px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 5px;
+            transition: all 0.3s;
+        }
+
+        .nav-links a:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 40px auto;
+            padding: 0 20px;
+            flex: 1;
+        }
+
+        .round-info {
+            background: rgba(255, 255, 255, 0.15);
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            text-align: center;
+        }
+
+        .round-info h2 {
+            font-size: 2em;
+            margin-bottom: 10px;
+        }
+
+        .round-badge {
+            display: inline-block;
+            padding: 8px 20px;
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            color: #333;
+            margin-bottom: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #555;
+        }
+
+        .form-group input, .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus, .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .form-group textarea {
+            min-height: 120px;
+            resize: vertical;
+            font-family: inherit;
+        }
+
+        .info-box {
+            background: linear-gradient(135deg, #667eea22 0%, #764ba222 100%);
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+            border-left: 4px solid #667eea;
+        }
+
+        .submit-btn, .view-output-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-top: 10px;
+        }
+
+        .submit-btn:hover, .view-output-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .submit-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .view-output-btn {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+
+        .loading {
+            text-align: center;
+            padding: 30px;
+            display: none;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .spinner {
+            border: 4px solid rgba(102, 126, 234, 0.3);
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error-message, .success-message {
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+            display: none;
+        }
+
+        .error-message.show, .success-message.show {
+            display: block;
+        }
+
+        .error-message {
+            background: #fee;
+            color: #c33;
+            border-left: 4px solid #c33;
+        }
+
+        .success-message {
+            background: #efe;
+            color: #3c3;
+            border-left: 4px solid #3c3;
+        }
+
+        /* DIALOG BOX STYLES */
+        .dialog-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .dialog-overlay.show {
+            display: flex;
+        }
+
+        .dialog-box {
+            background: white;
+            width: 80%;
+            height: 80%;
+            border-radius: 15px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 10px 50px rgba(0, 0, 0, 0.5);
+        }
+
+        .dialog-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .dialog-header h3 {
+            font-size: 1.5em;
+            margin: 0;
+        }
+
+        .dialog-close {
+            background: rgba(255, 255, 255, 0.3);
+            border: none;
+            color: white;
+            font-size: 1.5em;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .dialog-close:hover {
+            background: rgba(255, 255, 255, 0.5);
+        }
+
+        .dialog-content {
+            flex: 1;
+            overflow: auto;
+            padding: 30px;
+            background: #f9f9f9;
+        }
+
+        .dialog-content img, .dialog-content video {
+            max-width: 100%;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        .dialog-content iframe {
+            width: 100%;
+            height: 600px;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+        }
+
+        .dialog-content pre {
+            background: #2d2d2d;
+            color: #f8f8f2;
+            padding: 20px;
+            border-radius: 10px;
+            overflow-x: auto;
+            margin-bottom: 20px;
+        }
+
+        .no-output-message {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+
+        .no-output-message h3 {
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🎨 Prompt Engineering Championship</h1>
+        <p class="tagline">Unleash Your Creativity Through AI</p>
+        
+        <div class="nav-links">
+            <a href="/">Participate</a>
+            <a href="/leaderboard">🏆 Leaderboard</a>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="round-info" id="roundInfo">
+            <h2>Loading Round Info...</h2>
+        </div>
+
+        <div class="card">
+            <div class="info-box">
+                <strong>📋 Instructions:</strong><br>
+                1. Enter your email and name<br>
+                2. Write your creative and detailed prompt<br>
+                3. Submit your prompt<br>
+                4. Upload your output file to Z drive as: <strong>youremail@domain.com.extension</strong><br>
+                5. Click "View My Output" to see your uploaded file<br>
+                6. You can only submit ONCE per round - make it count!
+            </div>
+
+            <form id="submissionForm">
+                <div class="form-group">
+                    <label for="email">📧 Email Address *</label>
+                    <input type="email" id="email" name="email" required placeholder="your.email@example.com">
+                </div>
+
+                <div class="form-group">
+                    <label for="name">👤 Your Name *</label>
+                    <input type="text" id="name" name="name" required placeholder="Your Full Name">
+                </div>
+
+                <div class="form-group">
+                    <label for="prompt">✨ Your Prompt *</label>
+                    <textarea id="prompt" name="prompt" required 
+                              placeholder="Write your creative prompt here..."></textarea>
+                    <small style="color: #666; display: block; margin-top: 5px;">
+                        💡 Tip: Be specific, creative, and detailed in your prompt for best results!
+                    </small>
+                </div>
+
+                <button type="submit" class="submit-btn" id="submitBtn">
+                    🚀 Submit Prompt
+                </button>
+            </form>
+
+            <button class="view-output-btn" id="viewOutputBtn" style="display: none;">
+                👁️ View My Output
+            </button>
+
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p>Saving your prompt...</p>
+            </div>
+
+            <div class="error-message" id="errorMessage"></div>
+            <div class="success-message" id="successMessage"></div>
+        </div>
+    </div>
+
+    <!-- OUTPUT DIALOG -->
+    <div class="dialog-overlay" id="outputDialog">
+        <div class="dialog-box">
+            <div class="dialog-header">
+                <h3 id="dialogTitle">🎨 Your Output</h3>
+                <button class="dialog-close" onclick="closeOutputDialog()">×</button>
+            </div>
+            <div class="dialog-content" id="dialogContent">
+                <div class="no-output-message">
+                    <h3>Loading...</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentRound = null;
+        let hasSubmitted = false;
+        let userEmail = '';
+        
+        function escapeHtml(text) {
+            const map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return text.replace(/[&<>"']/g, m => map[m]);
+        }
+
+        // Load active round
+        async function loadRoundInfo() {
+            try {
+                const response = await fetch('/api/active-round');
+                const data = await response.json();
+                
+                if (data.success && data.round) {
+                    currentRound = data.round;
+                    displayRoundInfo();
+                } else {
+                    document.getElementById('roundInfo').innerHTML = `
+                        <h2>⏸️ No Active Round</h2>
+                        <p>Please wait for the organizers to start a round!</p>
+                    `;
+                }
+            } catch (error) {
+                console.error('Error loading round:', error);
+                document.getElementById('roundInfo').innerHTML = `
+                    <h2>❌ Error Loading Round</h2>
+                    <p>Please refresh the page</p>
+                `;
+            }
+        }
+
+        function displayRoundInfo() {
+            const roundTypes = {
+                'image': '🖼️ Image Generation',
+                'web_design': '🌐 Web Design',
+                'video': '🎥 Video Creation'
+            };
+
+            const roundInfo = document.getElementById('roundInfo');
+            roundInfo.innerHTML = `
+                <h2>Round ${currentRound.round_number}</h2>
+                <div class="round-badge">${roundTypes[currentRound.round_type]}</div>
+                <p style="margin-top: 15px; opacity: 0.9;">
+                    Create the most impressive ${currentRound.round_type.replace('_', ' ')} and upload to Z drive!
+                </p>
+            `;
+        }
+
+        async function checkIfAlreadySubmitted(email) {
+            if (!email) return;
+            
+            try {
+                const response = await fetch('/api/check-submission', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success && data.has_submitted) {
+                    hasSubmitted = true;
+                    disableSubmissionForm();
+                    document.getElementById('viewOutputBtn').style.display = 'block';
+                }
+            } catch (error) {
+                console.error('Error checking submission:', error);
+            }
+        }
+
+        function disableSubmissionForm() {
+            document.getElementById('name').disabled = true;
+            document.getElementById('prompt').disabled = true;
+            document.getElementById('submitBtn').disabled = true;
+            document.getElementById('submitBtn').textContent = '✓ Already Submitted for This Round';
+            
+            const successMsg = document.getElementById('successMessage');
+            successMsg.innerHTML = '<strong>✅ Prompt Submitted!</strong><br>Now upload your output file to Z drive and click "View My Output" to see it.';
+            successMsg.classList.add('show');
+        }
+
+        // Check submission status when email is entered
+        document.getElementById('email').addEventListener('blur', async (e) => {
+            const email = e.target.value.trim();
+            if (email && currentRound) {
+                userEmail = email;
+                await checkIfAlreadySubmitted(email);
+            }
+        });
+
+        // Handle form submission
+        document.getElementById('submissionForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const email = document.getElementById('email').value.trim();
+            const name = document.getElementById('name').value.trim();
+            const prompt = document.getElementById('prompt').value.trim();
+            
+            if (hasSubmitted) {
+                const errorMsg = document.getElementById('errorMessage');
+                errorMsg.textContent = '⚠️ You have already submitted for this round!';
+                errorMsg.classList.add('show');
+                return;
+            }
+            
+            // Reset messages
+            document.getElementById('errorMessage').classList.remove('show');
+            document.getElementById('successMessage').classList.remove('show');
+            
+            // Show loading
+            document.getElementById('loading').classList.add('show');
+            document.getElementById('submitBtn').disabled = true;
+            
+            try {
+                const response = await fetch('/api/submit', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ email, name, prompt })
+                });
+                
+                const data = await response.json();
+                
+                document.getElementById('loading').classList.remove('show');
+                
+                if (data.success) {
+                    hasSubmitted = true;
+                    userEmail = email;
+                    
+                    const successMsg = document.getElementById('successMessage');
+                    successMsg.innerHTML = `<strong>✅ ${data.message}</strong>`;
+                    successMsg.classList.add('show');
+                    
+                    disableSubmissionForm();
+                    document.getElementById('viewOutputBtn').style.display = 'block';
+                    document.getElementById('email').disabled = true;
+                } else {
+                    const errorMsg = document.getElementById('errorMessage');
+                    errorMsg.textContent = '❌ ' + (data.error || 'Submission failed');
+                    errorMsg.classList.add('show');
+                    document.getElementById('submitBtn').disabled = false;
+                }
+            } catch (error) {
+                document.getElementById('loading').classList.remove('show');
+                const errorMsg = document.getElementById('errorMessage');
+                errorMsg.textContent = '❌ Network error: ' + error.message;
+                errorMsg.classList.add('show');
+                document.getElementById('submitBtn').disabled = false;
+            }
+        });
+
+        // View output button
+        document.getElementById('viewOutputBtn').addEventListener('click', async () => {
+            if (!userEmail) {
+                userEmail = document.getElementById('email').value.trim();
+            }
+            
+            if (!userEmail) {
+                alert('Please enter your email first!');
+                return;
+            }
+            
+            await loadAndShowOutput();
+        });
+
+        async function loadAndShowOutput() {
+            const dialog = document.getElementById('outputDialog');
+            const content = document.getElementById('dialogContent');
+            
+            // Show dialog with loading
+            dialog.classList.add('show');
+            content.innerHTML = `
+                <div class="no-output-message">
+                    <div class="spinner"></div>
+                    <h3>Loading your output...</h3>
+                </div>
+            `;
+            
+            try {
+                const response = await fetch(`/api/get-output?email=${encodeURIComponent(userEmail)}`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    // Display output based on type
+                    if (data.type === 'image') {
+                        content.innerHTML = `<img src="${data.output}" alt="Your Generated Image" />`;
+                    } else if (data.type === 'code') {
+                        content.innerHTML = `
+                            <h4 style="margin-bottom: 10px;">👁️ Live Preview:</h4>
+                            <iframe srcdoc="${escapeHtml(data.output)}" sandbox="allow-scripts"></iframe>
+                            <br><br>
+                            <h4 style="margin-bottom: 10px;">📝 Code:</h4>
+                            <pre><code>${escapeHtml(data.output)}</code></pre>
+                        `;
+                    } else if (data.type === 'video') {
+                        content.innerHTML = `<video controls src="${data.output}"></video>`;
+                    } else {
+                        content.innerHTML = `<pre>${escapeHtml(data.output)}</pre>`;
+                    }
+                } else {
+                    content.innerHTML = `
+                        <div class="no-output-message">
+                            <h3>⚠️ ${data.error}</h3>
+                            <p>Please upload your output file to Z drive as:<br><strong>${userEmail}.extension</strong></p>
+                            <p style="margin-top: 15px;">Then refresh the dialog to see your output.</p>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                content.innerHTML = `
+                    <div class="no-output-message">
+                        <h3>❌ Error Loading Output</h3>
+                        <p>${error.message}</p>
+                    </div>
+                `;
+            }
+        }
+
+        function closeOutputDialog() {
+            document.getElementById('outputDialog').classList.remove('show');
+        }
+
+        // Close dialog on overlay click
+        document.getElementById('outputDialog').addEventListener('click', (e) => {
+            if (e.target.id === 'outputDialog') {
+                closeOutputDialog();
+            }
+        });
+
+        // Initialize on load
+        window.addEventListener('load', loadRoundInfo);
+    </script>
+</body>
+</html>

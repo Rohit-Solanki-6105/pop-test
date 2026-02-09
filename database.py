@@ -67,6 +67,7 @@ class Database:
                 round_id INTEGER NOT NULL,
                 prompt TEXT NOT NULL,
                 output TEXT,
+                drive_url TEXT,
                 score REAL DEFAULT 0,
                 status TEXT DEFAULT 'pending',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -75,6 +76,13 @@ class Database:
                 UNIQUE(participant_id, round_id)
             )
         ''')
+        
+        # Add drive_url column if it doesn't exist (for existing databases)
+        try:
+            cursor.execute('ALTER TABLE submissions ADD COLUMN drive_url TEXT')
+            conn.commit()
+        except:
+            pass  # Column already exists
         
         # Create index for faster queries
         cursor.execute('CREATE INDEX IF NOT EXISTS idx_submissions_round ON submissions(round_id)')
@@ -127,16 +135,16 @@ class Database:
             conn.commit()
             return cursor.lastrowid
     
-    def submit_prompt(self, participant_id: int, round_id: int, prompt: str, output: str, status: str = 'completed'):
-        """Submit a prompt and its output"""
+    def submit_prompt(self, participant_id: int, round_id: int, prompt: str, drive_url: str, output: str = '', status: str = 'completed'):
+        """Submit a prompt with Google Drive URL"""
         conn = self.get_connection()
         cursor = conn.cursor()
         
         cursor.execute('''
             INSERT OR REPLACE INTO submissions 
-            (participant_id, round_id, prompt, output, status)
-            VALUES (?, ?, ?, ?, ?)
-        ''', (participant_id, round_id, prompt, output, status))
+            (participant_id, round_id, prompt, drive_url, output, status)
+            VALUES (?, ?, ?, ?, ?, ?)
+        ''', (participant_id, round_id, prompt, drive_url, output, status))
         
         conn.commit()
         return cursor.lastrowid

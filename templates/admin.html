@@ -620,8 +620,8 @@
                         <div class="submission-output" id="output-${sub.id}">
                             ${renderOutput(sub.output, sub.round_type, sub.id, true)}
                         </div>
-                        <button class="btn btn-primary" style="margin-top: 10px; padding: 8px 16px; font-size: 0.9em;" onclick="viewOutputInDialog('${escapeHtml(sub.email)}', ${sub.round_id})">
-                            👁️ View Full Output (from Z Drive)
+                        <button class="btn btn-primary" style="margin-top: 10px; padding: 8px 16px; font-size: 0.9em;" onclick="viewOutputInNewTab('${escapeHtml(sub.email)}', ${sub.round_id})">
+                            👁️ View Output (New Tab)
                         </button>
                     </div>
 
@@ -775,62 +775,22 @@
             }
         }
 
-        async function viewOutputInDialog(email, roundId) {
-            const dialog = document.getElementById('outputDialog');
-            const content = document.getElementById('dialogContent');
-            const title = document.getElementById('dialogTitle');
-            
-            // Show dialog with loading
-            dialog.classList.add('show');
-            title.textContent = `🎨 Output for ${email}`;
-            content.innerHTML = `
-                <div style="text-align: center; padding: 40px;">
-                    <div class="spinner"></div>
-                    <h3 style="margin-top: 20px;">Loading output from Z drive...</h3>
-                </div>
-            `;
-            
+        async function viewOutputInNewTab(email, roundId) {
             try {
-                const response = await fetch(`/api/get-output?email=${encodeURIComponent(email)}&round_id=${roundId}`);
+                const response = await fetch(`/api/get-drive-url?email=${encodeURIComponent(email)}&round_id=${roundId}`, {
+                    credentials: 'same-origin'
+                });
                 const data = await response.json();
                 
-                if (data.success) {
-                    // Display output based on type
-                    if (data.type === 'image') {
-                        content.innerHTML = `<img src="${data.output}" alt="Output Image" style="max-width: 100%; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.2);" />`;
-                    } else if (data.type === 'code') {
-                        content.innerHTML = `
-                            <h4 style="margin-bottom: 10px;">👁️ Live Preview:</h4>
-                            <iframe srcdoc="${escapeHtml(data.output)}" style="width: 100%; height: 600px; border: 2px solid #ddd; border-radius: 10px;" sandbox="allow-scripts"></iframe>
-                            <br><br>
-                            <h4 style="margin-bottom: 10px;">📝 Code:</h4>
-                            <pre style="background: #2d2d2d; color: #f8f8f2; padding: 20px; border-radius: 10px; overflow-x: auto;"><code>${escapeHtml(data.output)}</code></pre>
-                        `;
-                    } else if (data.type === 'video') {
-                        content.innerHTML = `<video controls src="${data.output}" style="max-width: 100%; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.2);"></video>`;
-                    } else {
-                        content.innerHTML = `<pre style="background: #f5f5f5; padding: 20px; border-radius: 10px; overflow-x: auto;">${escapeHtml(data.output)}</pre>`;
-                    }
+                if (data.success && data.drive_url) {
+                    // Open Google Drive link in new tab
+                    window.open(data.drive_url, '_blank');
                 } else {
-                    content.innerHTML = `
-                        <div style="text-align: center; padding: 40px; color: #666;">
-                            <h3>⚠️ ${data.error}</h3>
-                            <p style="margin-top: 15px;">Participant needs to upload: <strong>${email}.extension</strong> to Z drive</p>
-                        </div>
-                    `;
+                    showMessage(data.error || 'No Google Drive link found for this participant', 'error');
                 }
             } catch (error) {
-                content.innerHTML = `
-                    <div style="text-align: center; padding: 40px; color: #666;">
-                        <h3>❌ Error Loading Output</h3>
-                        <p style="margin-top: 15px;">${error.message}</p>
-                    </div>
-                `;
+                showMessage('Error: ' + error.message, 'error');
             }
-        }
-        
-        function closeOutputDialog() {
-            document.getElementById('outputDialog').classList.remove('show');
         }
 
         async function deleteSubmission(submissionId) {
@@ -960,28 +920,6 @@
             // Auto-refresh every 30 seconds
             setInterval(refreshSubmissions, 30000);
         });
-        
-        // Close dialog on overlay click
-        document.addEventListener('click', (e) => {
-            if (e.target.id === 'outputDialog') {
-                closeOutputDialog();
-            }
-        });
     </script>
-    
-    <!-- OUTPUT DIALOG -->
-    <div class="dialog-overlay" id="outputDialog">
-        <div class="dialog-box">
-            <div class="dialog-header">
-                <h3 id="dialogTitle">🎨 Output</h3>
-                <button class="dialog-close" onclick="closeOutputDialog()">×</button>
-            </div>
-            <div class="dialog-content" id="dialogContent">
-                <div style="text-align: center; padding: 40px; color: #666;">
-                    <h3>Loading...</h3>
-                </div>
-            </div>
-        </div>
-    </div>
 </body>
 </html>

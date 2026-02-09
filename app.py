@@ -8,8 +8,6 @@ from database import Database
 import threading
 import hashlib
 import secrets
-import base64
-from config import Z_DRIVE_PATH, ROUND_FILE_EXTENSIONS
 
 app = Flask(__name__)
 
@@ -47,87 +45,6 @@ except FileNotFoundError:
     print("⚠ Using default admin credentials (username: admin, password: admin6105)")
 
 
-def find_output_file(email: str, round_type: str):
-    """Find output file for participant email from Z drive"""
-    try:
-        # Get possible extensions for this round type
-        extensions = ROUND_FILE_EXTENSIONS.get(round_type, [])
-        
-        # Try each extension
-        for ext in extensions:
-            file_path = os.path.join(Z_DRIVE_PATH, f"{email}{ext}")
-            if os.path.exists(file_path):
-                print(f"✓ Found file: {file_path}")
-                return file_path, ext
-        
-        return None, None
-    except Exception as e:
-        print(f"Error finding file: {e}")
-        return None, None
-
-
-def read_output_file(file_path: str, ext: str, round_type: str):
-    """Read output file and return appropriate data format"""
-    try:
-        if round_type == 'image':
-            # Read image as base64
-            with open(file_path, 'rb') as f:
-                image_data = base64.b64encode(f.read()).decode('utf-8')
-            
-            # Determine mime type
-            mime_type = 'image/png'
-            if ext in ['.jpg', '.jpeg']:
-                mime_type = 'image/jpeg'
-            elif ext == '.gif':
-                mime_type = 'image/gif'
-            elif ext == '.webp':
-                mime_type = 'image/webp'
-            
-            return {
-                "success": True,
-                "output": f"data:{mime_type};base64,{image_data}",
-                "type": "image"
-            }
-            
-        elif round_type == 'web_design':
-            # Read HTML file as text
-            with open(file_path, 'r', encoding='utf-8') as f:
-                html_code = f.read()
-            
-            return {
-                "success": True,
-                "output": html_code,
-                "type": "code"
-            }
-            
-        elif round_type == 'video':
-            # Read video as base64
-            with open(file_path, 'rb') as f:
-                video_data = base64.b64encode(f.read()).decode('utf-8')
-            
-            # Determine mime type
-            mime_type = 'video/mp4'
-            if ext == '.mkv':
-                mime_type = 'video/x-matroska'
-            elif ext == '.webm':
-                mime_type = 'video/webm'
-            elif ext == '.avi':
-                mime_type = 'video/x-msvideo'
-            elif ext == '.mov':
-                mime_type = 'video/quicktime'
-            
-            return {
-                "success": True,
-                "output": f"data:{mime_type};base64,{video_data}",
-                "type": "video"
-            }
-    except Exception as e:
-        print(f"Error reading file: {e}")
-        return {
-            "success": False,
-            "error": f"Failed to read file: {str(e)}"
-        }
-    
 # Routes
 @app.route('/')
 def index():
@@ -218,15 +135,20 @@ def check_submission():
 
 @app.route('/api/submit', methods=['POST'])
 def submit_prompt():
-    """Handle prompt submission - saves prompt and looks for uploaded file"""
+    """Handle prompt submission - saves prompt and Google Drive URL"""
     try:
         data = request.json
         email = data.get('email', '').strip()
         name = data.get('name', '').strip()
         prompt = data.get('prompt', '').strip()
+        drive_url = data.get('drive_url', '').strip()
         
-        if not email or not name or not prompt:
-            return jsonify({"success": False, "error": "Missing required fields"}), 400
+        if not email or not name or not prompt or not drive_url:
+            return jsonify({"success": False, "error": "Missing required fields (email, name, prompt, drive_url)"}), 400
+        
+        # Validate Google Drive URL format
+        if 'drive.google.com' not in drive_url:
+            return jsonify({"success": False, "error": "Please provide a valid Google Drive shareable link"}), 400
         
         # Get active round
         active_round = db.get_active_round()
@@ -234,7 +156,6 @@ def submit_prompt():
             return jsonify({"success": False, "error": "No active round"}), 400
         
         round_id = active_round['id']
-        round_type = active_round['round_type']
         round_number = active_round['round_number']
         
         # Check if already submitted
@@ -253,21 +174,22 @@ def submit_prompt():
         if participant and participant.get('eligible_round', 1) < round_number:
             return jsonify({"success": False, "error": f"You are not yet eligible for Round {round_number}. Wait for admin to promote you."}), 403
         
-        # Save prompt (output will be loaded from file when needed)
-        db.submit_prompt(participant_id, round_id, prompt, "", 'completed')
+        # Save prompt and Google Drive URL
+        db.submit_prompt(participant_id, round_id, prompt, drive_url, "", 'completed')
         
         return jsonify({
             "success": True, 
-            "message": f"Prompt saved! Now upload your output file as: {email}.extension to Z drive and refresh to see it."
+            "message": "Submission successful! Your Google Drive link has been saved.",
+            "drive_url": drive_url
         })
         
     except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 500
 
 
-@app.route('/api/get-output', methods=['GET'])
-def get_output():
-    """Get output file for a participant's submission"""
+@app.route('/api/get-drive-url', methods=['GET'])
+def get_drive_url():
+    """Get Google Drive URL for a participant's submission"""
     try:
         email = request.args.get('email', '').strip()
         round_id = request.args.get('round_id', type=int)
@@ -284,23 +206,46 @@ def get_output():
         if not round_data:
             return jsonify({"success": False, "error": "Round not found"}), 404
         
-        round_type = round_data['round_type']
+        # Get submission with drive URL
+        conn = db.get_connection()
+        cursor = conn.cursor()
         
-        # Find the output file
-        file_path, ext = find_output_file(email, round_type)
+        # Get participant
+        cursor.execute('SELECT id FROM participants WHERE email = ?', (email,))
+        participant = cursor.fetchone()
         
-        if not file_path:
+        if not participant:
+            return jsonify({"success": False, "error": "Participant not found"}), 404
+        
+        # Get submission
+        cursor.execute('''
+            SELECT drive_url FROM submissions 
+            WHERE participant_id = ? AND round_id = ?
+        ''', (participant['id'], round_data['id']))
+        
+        submission = cursor.fetchone()
+        
+        if not submission or not submission['drive_url']:
             return jsonify({
                 "success": False, 
-                "error": f"No output file found. Please upload {email}.extension to Z drive."
+                "error": "No Google Drive link found. Please submit your output link first."
             }), 404
         
-        # Read and return the file
-        result = read_output_file(file_path, ext, round_type)
-        return jsonify(result)
+        return jsonify({
+            "success": True,
+            "drive_url": submission['drive_url']
+        })
         
     except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 500
+
+
+# Keep old endpoint for backward compatibility 
+@app.route('/api/get-output', methods=['GET'])
+def get_output():
+    """Redirect to get-drive-url (backward compatibility)"""
+    return get_drive_url()
+
 
 @app.route('/api/leaderboard', methods=['GET'])
 def get_leaderboard():

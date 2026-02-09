@@ -333,10 +333,12 @@
                 <strong>📋 Instructions:</strong><br>
                 1. Enter your email and name<br>
                 2. Write your creative and detailed prompt<br>
-                3. Submit your prompt<br>
-                4. Upload your output file to Z drive as: <strong>youremail@domain.com.extension</strong><br>
-                5. Click "View My Output" to see your uploaded file<br>
-                6. You can only submit ONCE per round - make it count!
+                3. <strong>Create your output</strong> (image/website/video)<br>
+                4. <strong>Upload to Google Drive</strong> and make it <strong>shareable (Anyone with link can view)</strong><br>
+                5. <strong>Paste the Google Drive shareable link</strong> in the field below<br>
+                6. Submit - Your link will be saved!<br>
+                7. Click "View My Output" to open it in new tab<br>
+                8. You can only submit ONCE per round - make it count!
             </div>
 
             <form id="submissionForm">
@@ -359,13 +361,22 @@
                     </small>
                 </div>
 
+                <div class="form-group">
+                    <label for="driveUrl">🔗 Google Drive Shareable Link *</label>
+                    <input type="url" id="driveUrl" name="driveUrl" required 
+                           placeholder="https://drive.google.com/file/d/...">
+                    <small style="color: #666; display: block; margin-top: 5px;">
+                        ⚠️ Make sure to set sharing to: <strong>Anyone with the link can view</strong>
+                    </small>
+                </div>
+
                 <button type="submit" class="submit-btn" id="submitBtn">
                     🚀 Submit Prompt
                 </button>
             </form>
 
             <button class="view-output-btn" id="viewOutputBtn" style="display: none;">
-                👁️ View My Output
+                👁️ View My Output (Opens in New Tab)
             </button>
 
             <div class="loading" id="loading">
@@ -375,21 +386,6 @@
 
             <div class="error-message" id="errorMessage"></div>
             <div class="success-message" id="successMessage"></div>
-        </div>
-    </div>
-
-    <!-- OUTPUT DIALOG -->
-    <div class="dialog-overlay" id="outputDialog">
-        <div class="dialog-box">
-            <div class="dialog-header">
-                <h3 id="dialogTitle">🎨 Your Output</h3>
-                <button class="dialog-close" onclick="closeOutputDialog()">×</button>
-            </div>
-            <div class="dialog-content" id="dialogContent">
-                <div class="no-output-message">
-                    <h3>Loading...</h3>
-                </div>
-            </div>
         </div>
     </div>
 
@@ -475,11 +471,12 @@
         function disableSubmissionForm() {
             document.getElementById('name').disabled = true;
             document.getElementById('prompt').disabled = true;
+            document.getElementById('driveUrl').disabled = true;
             document.getElementById('submitBtn').disabled = true;
             document.getElementById('submitBtn').textContent = '✓ Already Submitted for This Round';
             
             const successMsg = document.getElementById('successMessage');
-            successMsg.innerHTML = '<strong>✅ Prompt Submitted!</strong><br>Now upload your output file to Z drive and click "View My Output" to see it.';
+            successMsg.innerHTML = '<strong>✅ Submission Successful!</strong><br>Click "View My Output" to open your Google Drive file in a new tab.';
             successMsg.classList.add('show');
         }
 
@@ -499,6 +496,7 @@
             const email = document.getElementById('email').value.trim();
             const name = document.getElementById('name').value.trim();
             const prompt = document.getElementById('prompt').value.trim();
+            const driveUrl = document.getElementById('driveUrl').value.trim();
             
             if (hasSubmitted) {
                 const errorMsg = document.getElementById('errorMessage');
@@ -521,7 +519,7 @@
                     headers: {
                         'Content-Type': 'application/json'
                     },
-                    body: JSON.stringify({ email, name, prompt })
+                    body: JSON.stringify({ email, name, prompt, drive_url: driveUrl })
                 });
                 
                 const data = await response.json();
@@ -554,7 +552,7 @@
             }
         });
 
-        // View output button
+        // View output button - opens in new tab
         document.getElementById('viewOutputBtn').addEventListener('click', async () => {
             if (!userEmail) {
                 userEmail = document.getElementById('email').value.trim();
@@ -565,70 +563,19 @@
                 return;
             }
             
-            await loadAndShowOutput();
-        });
-
-        async function loadAndShowOutput() {
-            const dialog = document.getElementById('outputDialog');
-            const content = document.getElementById('dialogContent');
-            
-            // Show dialog with loading
-            dialog.classList.add('show');
-            content.innerHTML = `
-                <div class="no-output-message">
-                    <div class="spinner"></div>
-                    <h3>Loading your output...</h3>
-                </div>
-            `;
-            
+            // Fetch Google Drive URL and open in new tab
             try {
-                const response = await fetch(`/api/get-output?email=${encodeURIComponent(userEmail)}`);
+                const response = await fetch(`/api/get-drive-url?email=${encodeURIComponent(userEmail)}`);
                 const data = await response.json();
                 
-                if (data.success) {
-                    // Display output based on type
-                    if (data.type === 'image') {
-                        content.innerHTML = `<img src="${data.output}" alt="Your Generated Image" />`;
-                    } else if (data.type === 'code') {
-                        content.innerHTML = `
-                            <h4 style="margin-bottom: 10px;">👁️ Live Preview:</h4>
-                            <iframe srcdoc="${escapeHtml(data.output)}" sandbox="allow-scripts"></iframe>
-                            <br><br>
-                            <h4 style="margin-bottom: 10px;">📝 Code:</h4>
-                            <pre><code>${escapeHtml(data.output)}</code></pre>
-                        `;
-                    } else if (data.type === 'video') {
-                        content.innerHTML = `<video controls src="${data.output}"></video>`;
-                    } else {
-                        content.innerHTML = `<pre>${escapeHtml(data.output)}</pre>`;
-                    }
+                if (data.success && data.drive_url) {
+                    // Open in new tab
+                    window.open(data.drive_url, '_blank');
                 } else {
-                    content.innerHTML = `
-                        <div class="no-output-message">
-                            <h3>⚠️ ${data.error}</h3>
-                            <p>Please upload your output file to Z drive as:<br><strong>${userEmail}.extension</strong></p>
-                            <p style="margin-top: 15px;">Then refresh the dialog to see your output.</p>
-                        </div>
-                    `;
+                    alert(data.error || 'Could not load your output link.');
                 }
             } catch (error) {
-                content.innerHTML = `
-                    <div class="no-output-message">
-                        <h3>❌ Error Loading Output</h3>
-                        <p>${error.message}</p>
-                    </div>
-                `;
-            }
-        }
-
-        function closeOutputDialog() {
-            document.getElementById('outputDialog').classList.remove('show');
-        }
-
-        // Close dialog on overlay click
-        document.getElementById('outputDialog').addEventListener('click', (e) => {
-            if (e.target.id === 'outputDialog') {
-                closeOutputDialog();
+                alert('Error: ' + error.message);
             }
         });
 
